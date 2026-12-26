@@ -3,6 +3,7 @@
 import html
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -33,6 +34,28 @@ def download():
         return response.read().decode("utf-8")
 
 
+def diagnose(token, chat_id):
+    """Пояснює помилку відправки, не друкуючи самих секретів."""
+    try:
+        url = f"https://api.telegram.org/bot{token}/getMe"
+        with urllib.request.urlopen(url, timeout=30) as response:
+            username = json.load(response)["result"]["username"]
+        print(f"Токен належить боту: @{username}")
+    except (OSError, ValueError, KeyError):
+        print("Не вдалося визначити бота за токеном.")
+    if re.fullmatch(r"-100[0-9]{10}", chat_id):
+        print("Формат TELEGRAM_CHAT_ID: правильний (-100 і 10 цифр)")
+    elif re.fullmatch(r"@[A-Za-z0-9_]+", chat_id):
+        print("Формат TELEGRAM_CHAT_ID: @назва")
+    else:
+        print(
+            "Формат TELEGRAM_CHAT_ID: НЕ схожий на ID супергрупи. "
+            f"Символів: {len(chat_id)} (очікується 14), "
+            f"починається з -100: {chat_id.startswith('-100')}, "
+            f"цифр: {sum(c in '0123456789' for c in chat_id)} (очікується 13)"
+        )
+
+
 def send(text):
     token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
     payload = {
@@ -54,6 +77,7 @@ def send(text):
             pass
     except urllib.error.HTTPError as error:
         details = error.read().decode("utf-8", "replace")
+        diagnose(token, payload["chat_id"])
         sys.exit(f"Telegram повернув помилку {error.code}: {details}")
 
 
