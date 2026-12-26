@@ -1,0 +1,36 @@
+name: Friend code monitor
+
+on:
+  schedule:
+    - cron: "2-59/5 * * * *" # кожні 5 хвилин (мінімум для GitHub)
+  workflow_dispatch: # кнопка ручного запуску
+
+permissions:
+  contents: write # щоб зберігати seen_codes.txt
+
+concurrency:
+  group: monitor
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check for new codes
+        run: python3 monitor.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+      - name: Save state
+        if: always()
+        run: |
+          [ -f seen_codes.txt ] || exit 0
+          git add seen_codes.txt
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update seen codes"
+          git push
