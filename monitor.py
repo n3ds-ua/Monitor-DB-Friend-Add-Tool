@@ -40,6 +40,10 @@ def send(text):
         "text": text,
         "parse_mode": "HTML",
     }
+    # Необов'язково: номер гілки (теми) у групі.
+    thread_id = os.environ.get("TELEGRAM_THREAD_ID", "").strip()
+    if thread_id:
+        payload["message_thread_id"] = int(thread_id)
     request = urllib.request.Request(
         f"https://api.telegram.org/bot{token}/sendMessage",
         data=json.dumps(payload).encode("utf-8"),
